@@ -141,7 +141,7 @@ function icon(svg,flash,label){const c=$('center');c.hidden=false;c.innerHTML=sv
   c.classList.remove('flash');if(flash){void c.offsetWidth;c.classList.add('flash')}}
 function start(){video.muted=false;video.volume=1;return video.play()}
 function toggle(){if(!video||!ready)return;
-  if(video.paused)start().then(()=>icon(PLAY,true,'Playing')).catch(()=>icon(PLAY,false,'Play'));
+  if(video.paused)start().then(()=>icon(PLAY,true,'Playing')).catch(()=>{icon(PLAY,true,'Play');say('Tap to play')});
   else{video.pause();icon(PAUSE,true,'Paused')}}
 $('center').onclick=toggle;
 const pts=new Map();let pinch=0,tap=null;
@@ -167,9 +167,9 @@ function open(f){
   if(f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm)$/i.test(f.name)){
     const v=video=$('v');
     v.onloadeddata=()=>{shown(v.videoWidth,v.videoHeight,true);
-      if(v.paused)icon(PLAY,false,'Play');else icon(PLAY,true,'Playing')};
+      icon(PLAY,true,'Play')};
     v.onerror=fail;v.src=url;
-    start().catch(()=>{if(ready)icon(PLAY,false,'Play')});
+    start().catch(()=>{if(ready){icon(PLAY,true,'Play');say('Tap to play',6000)}});
   }else{
     const im=new Image();const mine=url;
     im.onload=()=>{if(mine!==url)return;upload(im,im.naturalWidth,im.naturalHeight);shown(im.naturalWidth,im.naturalHeight,false)};
