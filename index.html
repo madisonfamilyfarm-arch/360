@@ -21,6 +21,7 @@ button.on{background:linear-gradient(160deg,rgba(255,214,140,.9),rgba(255,166,40
 #center.show{opacity:1}
 #center{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .skip{position:fixed;top:0;bottom:0;width:42%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;font-weight:700;background:rgba(0,0,0,.38);text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.skip{opacity:0;transition:opacity .2s}.skip.show{opacity:1}
 .skip svg{width:42px;height:28px;fill:#fff}
 #back{left:0;border-radius:0 100% 100% 0/0 50% 50% 0}#fwd{right:0;border-radius:100% 0 0 100%/50% 0 0 50%}
 #exit{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));padding:10px 14px;font-size:14px}
@@ -161,26 +162,30 @@ let chain={t:-1e4,side:0,n:0},oneT,skipT;
 function tapped(x,now){
   const side=x<innerWidth*.4?-1:x>innerWidth*.6?1:0;
   if(!video||!ready)return;
-  const again=side&&side===chain.side&&now-chain.t<(chain.n>1?650:320);
+  const again=side&&side===chain.side&&now-chain.t<(chain.n>1?800:400);
   clearTimeout(oneT);
   chain={t:now,side,n:again?chain.n+1:1};
   if(again){ // every double tap adds 10 seconds
-    if(chain.n%2===0){skip(side);showSkip(side,chain.n/2*10)}
+    skip(side);showSkip(side,(chain.n-1)*10);
     return}
   // middle taps, and a video that has never started, act at once; side taps wait to see if a second one comes
-  if(!side||!video.played.length)toggle();else oneT=setTimeout(toggle,320)}
+  if(!side||!video.played.length)toggle();else oneT=setTimeout(toggle,400)}
+let want=null;
 function skip(side){
-  const d=video.duration,t=video.currentTime+side*10;
-  video.currentTime=Math.max(0,isFinite(d)?Math.min(d-.1,t):t)}
+  const d=video.duration,t=(want??video.currentTime)+side*10;
+  want=Math.max(0,isFinite(d)?Math.min(d-.5,t):t);
+  if(!video.seeking)video.currentTime=want}
+function seeked(){if(want===null)return;if(Math.abs(video.currentTime-want)>.6)video.currentTime=want;else want=null}
 function showSkip(side,secs){
   clearTimeout(iconT1);clearTimeout(iconT2);$('center').classList.remove('show');$('center').hidden=true;
-  const el=$(side<0?'back':'fwd');$('back').hidden=$('fwd').hidden=true;el.querySelector('span').textContent=secs+' seconds';el.hidden=false;
-  clearTimeout(skipT);skipT=setTimeout(()=>el.hidden=true,800)}
+  const el=$(side<0?'back':'fwd'),other=$(side<0?'fwd':'back');other.hidden=true;other.classList.remove('show');
+  el.querySelector('span').textContent=secs+' seconds';el.hidden=false;void el.offsetWidth;el.classList.add('show');
+  clearTimeout(skipT);skipT=setTimeout(()=>{el.classList.remove('show');skipT=setTimeout(()=>el.hidden=true,250)},800)}
 const pts=new Map();let pinch=0,tap=null;
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);pinch=0;
   tap=pts.size===1?{x:e.clientX,y:e.clientY}:null};
 cv.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;
-  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)tap=null;
+  if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>18)tap=null;
   const dx=e.clientX-p[0],dy=e.clientY-p[1];pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
     if(pinch)fov=zoom(fov*pinch/d);pinch=d;return}
@@ -190,7 +195,7 @@ cv.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;
 cv.onpointerup=e=>{pts.delete(e.pointerId);pinch=0;if(tap){tap=null;tapped(e.clientX,e.timeStamp)}};
 cv.onpointercancel=e=>{pts.delete(e.pointerId);pinch=0;tap=null};
 cv.onwheel=e=>{e.preventDefault();fov=zoom(fov+e.deltaY*.15)};
-function clear(){clearTimeout(oneT);chain.n=0;chain.side=0;if(video){video.onloadeddata=video.onerror=null;video.pause();video.removeAttribute('src');video.load();video=null}if(url)URL.revokeObjectURL(url);ready=false;$('center').hidden=true}
+function clear(){want=null;clearTimeout(oneT);chain.n=0;chain.side=0;if(video){video.onloadeddata=video.onerror=null;video.pause();video.removeAttribute('src');video.load();video=null}if(url)URL.revokeObjectURL(url);ready=false;$('center').hidden=true}
 function shown(w,h,isVideo){ready=true;$('start').hidden=true;hideUI(false);$('vrow').hidden=!isVideo;
   $('back').hidden=$('fwd').hidden=true;
   say(Math.abs(w/h-2)>.05?'This does not look like a 2:1 360 file, so it may look stretched. Export it as 360 first.':isVideo?'Tap to pause. Double tap a side to skip. Drag to look around.':'Drag to look around',5000)}
@@ -201,7 +206,7 @@ function open(f){
     const v=video=$('v');
     v.onloadeddata=()=>{shown(v.videoWidth,v.videoHeight,true);
       icon(PLAY,'Play')};
-    v.onerror=fail;v.src=url;
+    v.onerror=fail;v.onseeked=seeked;v.src=url;
     start().catch(()=>{if(ready){icon(PLAY,'Play');say('Tap to play',6000)}});
   }else{
     const im=new Image();const mine=url;
@@ -220,7 +225,7 @@ function draw(){
   const r=Math.min(devicePixelRatio||1,2),W=Math.round(cv.clientWidth*r),H=Math.round(cv.clientHeight*r);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
   if(!ready)return;
-  if(video&&video.readyState>=2){upload(video,video.videoWidth,video.videoHeight);if(!seeking&&video.duration)$('seek').value=video.currentTime/video.duration*1000}
+  if(video&&video.readyState>=2&&!video.seeking){upload(video,video.videoWidth,video.videoHeight);if(!seeking&&video.duration)$('seek').value=video.currentTime/video.duration*1000}
   const w=Math.min(1,Math.max(0,(fov-90)/70)),n=view===3?Math.min(W,H):Math.max(W,H)*(1-w)+Math.min(W,H)*w;
   gl.uniform2f(uS,W/n,H/n);gl.uniform1f(uF,fov);gl.uniform1f(uB,view===3?1:0);
   const m=matrix();gl.uniformMatrix3fv(uR,false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);
