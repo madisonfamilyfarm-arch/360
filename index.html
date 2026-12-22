@@ -17,8 +17,8 @@ button.on{background:linear-gradient(160deg,rgba(255,214,140,.9),rgba(255,166,40
 .primary{background:linear-gradient(160deg,rgba(120,200,255,.75),rgba(30,120,210,.5))!important}
 #center{position:fixed;left:50%;top:50%;width:104px;height:104px;margin:-52px 0 0 -52px;padding:0;display:flex;align-items:center;justify-content:center}
 #center svg{width:46px;height:46px;fill:#fff;filter:drop-shadow(0 1px 4px rgba(0,0,0,.5))}
-#center.flash{animation:fade .9s forwards;pointer-events:none}
-@keyframes fade{0%,55%{opacity:1}100%{opacity:0;visibility:hidden}}
+#center.flash{animation:fade 1.5s ease forwards;pointer-events:none}
+@keyframes fade{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
 #exit{position:fixed;right:12px;top:calc(12px + env(safe-area-inset-top));padding:10px 14px;font-size:14px}
 #v{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
 #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
@@ -141,8 +141,8 @@ function icon(svg,flash,label){const c=$('center');c.hidden=false;c.innerHTML=sv
   c.classList.remove('flash');if(flash){void c.offsetWidth;c.classList.add('flash')}}
 function start(){video.muted=false;video.volume=1;return video.play()}
 function toggle(){if(!video||!ready)return;
-  if(video.paused)start().then(()=>icon(PAUSE,true,'Pause')).catch(()=>icon(PLAY,false,'Play'));
-  else{video.pause();icon(PLAY,false,'Play')}}
+  if(video.paused)start().then(()=>icon(PLAY,true,'Playing')).catch(()=>icon(PLAY,false,'Play'));
+  else{video.pause();icon(PAUSE,true,'Paused')}}
 $('center').onclick=toggle;
 const pts=new Map();let pinch=0,tap=null;
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);pinch=0;
@@ -167,7 +167,7 @@ function open(f){
   if(f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm)$/i.test(f.name)){
     const v=video=$('v');
     v.onloadeddata=()=>{shown(v.videoWidth,v.videoHeight,true);
-      if(v.paused)icon(PLAY,false,'Play');else icon(PAUSE,true,'Pause')};
+      if(v.paused)icon(PLAY,false,'Play');else icon(PLAY,true,'Playing')};
     v.onerror=fail;v.src=url;
     start().catch(()=>{if(ready)icon(PLAY,false,'Play')});
   }else{
